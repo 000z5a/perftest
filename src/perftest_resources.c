@@ -4021,11 +4021,14 @@ int ctx_connect(struct pingpong_context *ctx,
 	struct ibv_qp_attr attr;
 	int xrc_offset = 0;
 
-	if((user_param->use_xrc || user_param->connection_type == DC) && (user_param->duplex || user_param->tst == LAT)) {
-		xrc_offset = user_param->num_of_qps / 2;
-	}
 	for (i=0; i < user_param->num_of_qps; i++) {
 
+		/* The first half of the QPs sends to the second half on the remote side, and vice versa. */
+		if ((user_param->use_xrc || user_param->connection_type == DC) && (user_param->duplex || user_param->tst == LAT)) {
+			xrc_offset = user_param->num_of_qps / 2;
+			if (i >= xrc_offset)
+				xrc_offset = -xrc_offset;
+		}
 
 		memset(&attr, 0, sizeof attr);
 
@@ -4040,10 +4043,6 @@ int ctx_connect(struct pingpong_context *ctx,
 			}
 		}
 		#endif
-
-		if ((i >= xrc_offset) && (user_param->use_xrc || user_param->connection_type == DC) && (user_param->duplex || user_param->tst == LAT))
-			xrc_offset = -1*xrc_offset;
-
 
 		if(ctx_modify_qp_to_rtr(ctx->qp[i], &attr, user_param, &dest[xrc_offset + i], &my_dest[i], i)) {
 			fprintf(stderr, "Failed to modify QP %d to RTR\n",ctx->qp[i]->qp_num);
@@ -4103,10 +4102,6 @@ int ctx_connect(struct pingpong_context *ctx,
 				}
 			}
 		}
-
-		if((user_param->use_xrc || user_param->connection_type == DC) && (user_param->duplex || user_param->tst == LAT))
-			xrc_offset = user_param->num_of_qps / 2;
-
 	}
 	return SUCCESS;
 }
